@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.9.8"
+
+      - name: terraform fmt
+        run: terraform fmt -check -recursive
+
+      - name: terraform init (examples/basic)
+        run: terraform init -backend=false
+        working-directory: examples/basic
+
+      - name: terraform validate (examples/basic)
+        run: terraform validate
+        working-directory: examples/basic
+
+      - name: terraform init (examples/custom-domain)
+        run: terraform init -backend=false
+        working-directory: examples/custom-domain
+
+      - name: terraform validate (examples/custom-domain)
+        run: terraform validate
+        working-directory: examples/custom-domain
+
+  tflint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: terraform-linters/setup-tflint@v6
+      - run: tflint --init
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - run: tflint -f compact --recursive --config "$(pwd)/.tflint.hcl"
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.9.8"
+
+      - name: terraform init
+        run: terraform init
+
+      - name: terraform test
+        run: terraform test
